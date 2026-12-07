@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f1115">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Школьное расписание</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --card2: #22262f;
+    --text: #e8eaed;
+    --muted: #8a90a0;
+    --accent: #4f8cff;
+    --green: #38c172;
+    --yellow: #f5b942;
+    --purple: #a06bff;
+    --border: #2a2f3a;
+  }
+  [data-theme="light"] {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --card2: #eef1f7;
+    --text: #1a1d24;
+    --muted: #6b7280;
+    --accent: #2b6cff;
+    --green: #16a34a;
+    --yellow: #d97706;
+    --purple: #7c3aed;
+    --border: #e5e7eb;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; overscroll-behavior: none; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+    transition: background .2s, color .2s;
+  }
+  .app { max-width: 640px; margin: 0 auto; padding: 12px; }
+
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    display: flex; justify-content: space-around;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+    z-index: 100;
+  }
+  .tab {
+    flex: 1; text-align: center; padding: 6px 4px;
+    color: var(--muted); font-size: 11px; cursor: pointer;
+    border: none; background: none; font-family: inherit;
+  }
+  .tab .ico { display: block; font-size: 20px; margin-bottom: 2px; }
+  .tab.active { color: var(--accent); }
+
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeIn .2s; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: var(--card);
+    border-radius: 20px;
+    padding: 20px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.15);
+  }
+  .status-card { text-align: center; }
+  .status-card.weekend { background: linear-gradient(135deg, #2d4a2b, #1a2d1a); }
+  [data-theme="light"] .status-card.weekend { background: linear-gradient(135deg, #d1fae5, #a7f3d0); }
+  .status-card.lesson { background: linear-gradient(135deg, #1e3a5f, #152a44); }
+  [data-theme="light"] .status-card.lesson { background: linear-gradient(135deg, #dbeafe, #bfdbfe); }
+  .status-card.break { background: linear-gradient(135deg, #3d3520, #2a2515); }
+  [data-theme="light"] .status-card.break { background: linear-gradient(135deg, #fef3c7, #fde68a); }
+  .status-card.before { background: linear-gradient(135deg, #2a2d38, #1e2129); }
+  .status-card.after { background: linear-gradient(135deg, #3a2352, #2a1a3d); }
+  [data-theme="light"] .status-card.after { background: linear-gradient(135deg, #ede9fe, #ddd6fe); }
+  .status-card.noschool { background: linear-gradient(135deg, #2a2d38, #1e2129); }
+
+  .label { font-size: 12px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; font-weight: 600; margin-bottom: 10px; }
+  .big { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .big2 { font-size: 26px; font-weight: 700; margin: 4px 0; }
+  .timer {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 48px; font-weight: 700;
+    letter-spacing: -1px;
+    font-variant-numeric: tabular-nums;
+    margin: 12px 0 4px;
+  }
+  @media (max-width: 360px) { .timer { font-size: 38px; } }
+  .muted { color: var(--muted); font-size: 14px; margin: 2px 0; }
+  .section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .section-title { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .progress { height: 6px; background: rgba(255,255,255,.1); border-radius: 3px; margin: 14px 0; overflow: hidden; }
+  [data-theme="light"] .progress { background: rgba(0,0,0,.08); }
+  .progress > div { height: 100%; background: var(--accent); border-radius: 3px; transition: width .5s; }
+  .clock { margin-top: 18px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  .day-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
+  .day-tabs::-webkit-scrollbar { display: none; }
+  .day-tab {
+    flex: 0 0 auto; padding: 8px 14px; border-radius: 12px;
+    background: var(--card); color: var(--text);
+    border: 1px solid var(--border); cursor: pointer;
+    font-family: inherit; font-size: 14px;
+  }
+  .day-tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .lesson-item {
+    background: var(--card); border-radius: 16px; padding: 14px 16px;
+    margin-bottom: 8px; display: flex; gap: 12px; align-items: center;
+    border: 2px solid transparent;
+  }
+  .lesson-item.current { border-color: var(--accent); background: var(--card2); }
+  .lesson-item.next { border-color: var(--yellow); }
+  .lesson-item .num {
+    flex: 0 0 36px; height: 36px; border-radius: 10px;
+    background: var(--card2); display: flex; align-items: center; justify-content: center;
+    font-weight: 700; color: var(--muted); font-size: 15px;
+  }
+  .lesson-item.current .num { background: var(--accent); color: white; }
+  .lesson-item .info { flex: 1; min-width: 0; }
+  .lesson-item .subject { font-weight: 600; font-size: 16px; margin-bottom: 2px; }
+  .lesson-item .meta { font-size: 13px; color: var(--muted); }
+  .lesson-item .time { font-family: "SF Mono", monospace; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .empty-day { text-align: center; padding: 40px 20px; color: var(--muted); font-size: 15px; }
+
+  .btn {
+    display: inline-block; padding: 12px 20px; border-radius: 12px;
+    background: var(--accent); color: white; border: none;
+    font-family: inherit; font-size: 15px; font-weight: 600;
+    cursor: pointer; text-align: center;
+  }
+  .btn.secondary { background: var(--card2); color: var(--text); }
+  .btn.danger { background: #dc2626; }
+  .btn.block { display: block; width: 100%; margin-top: 8px; }
+  .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+  .btn-row .btn { flex: 1; }
+
+  .setting { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); gap: 10px; }
+  .setting:last-child { border-bottom: none; }
+  .setting label { font-size: 15px; }
+  .setting .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .setting input[type="time"], .setting input[type="number"], .setting select {
+    background: var(--card2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px; font-family: inherit; font-size: 14px; max-width: 120px;
+  }
+  .switch { position: relative; width: 48px; height: 28px; flex-shrink: 0; }
+  .switch input { display: none; }
+  .switch label {
+    display: block; width: 100%; height: 100%; background: var(--card2);
+    border-radius: 14px; cursor: pointer; transition: background .2s; position: relative;
+  }
+  .switch label::after {
+    content: ""; position: absolute; top: 3px; left: 3px;
+    width: 22px; height: 22px; background: white; border-radius: 50%;
+    transition: transform .2s;
+  }
+  .switch input:checked + label { background: var(--accent); }
+  .switch input:checked + label::after { transform: translateX(20px); }
+
+  h2 { font-size: 20px; margin: 8px 0 12px; }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    display: none; align-items: center; justify-content: center;
+    z-index: 200; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--card); border-radius: 20px; padding: 24px;
+    width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto;
+  }
+  .modal h3 { margin: 0 0 16px; }
+  .modal input, .modal select {
+    width: 100%; padding: 12px; margin-bottom: 10px;
+    background: var(--card2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    font-family: inherit; font-size: 15px;
+  }
+  .modal input:focus, .modal select:focus { outline: 2px solid var(--accent); }
+  .modal .btn-row { margin-top: 16px; }
+  .modal label.field { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+
+  .editor-lesson {
+    background: var(--card); border-radius: 14px; padding: 12px;
+    margin-bottom: 8px; display: flex; align-items: center; gap: 10px;
+  }
+  .editor-lesson .info { flex: 1; min-width: 0; }
+  .editor-lesson .subject { font-weight: 600; }
+  .editor-lesson .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .editor-lesson .actions { display: flex; gap: 6px; }
+  .editor-lesson .actions button {
+    background: var(--card2); border: none; color: var(--text);
+    width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <section class="screen active" id="screen-now">
+    <div id="nowScreen"></div>
+  </section>
+
+  <section class="screen" id="screen-schedule">
+    <div class="day-tabs" id="dayTabs"></div>
+    <div id="dayLessons"></div>
+  </section>
+
+  <section class="screen" id="screen-editor">
+    <h2>Редактор</h2>
+    <div class="day-tabs" id="editDayTabs"></div>
+    <button class="btn block" id="addLessonBtn">＋ Добавить урок</button>
+    <div id="editLessons" style="margin-top:12px;"></div>
+  </section>
+
+  <section class="screen" id="screen-settings">
+    <h2>Настройки</h2>
+
+    <div class="card">
+      <div class="setting">
+        <div><label>Тёмная тема</label><div class="sub">Оформление</div></div>
+        <div class="switch"><input type="checkbox" id="settingTheme"><label for="settingTheme"></label></div>
+      </div>
+      <div class="setting">
+        <div><label>Показывать секунды</label><div class="sub">В таймерах</div></div>
+        <div class="switch"><input type="checkbox" id="settingSeconds"><label for="settingSeconds"></label></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:16px;margin-bottom:8px;">Звонки</h2>
+      <div class="setting"><label>Начало занятий</label><input type="time" id="settingSchoolStart"></div>
+      <div class="setting"><label>Урок (мин)</label><input type="number" id="settingLessonDur" min="20" max="90"></div>
+      <div class="setting"><label>Перемена (мин)</label><input type="number" id="settingBreakDur" min="5" max="60"></div>
+      <div class="setting"><label>Большая после №</label><input type="number" id="settingBigAfter" min="1" max="8"></div>
+      <div class="setting"><label>Большая (мин)</label><input type="number" id="settingBigDur" min="10" max="60"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:16px;margin-bottom:8px;">Данные</h2>
+      <button class="btn secondary block" id="exportBtn">Экспорт JSON</button>
+      <button class="btn secondary block" id="importBtn">Импорт JSON</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;">
+      <button class="btn secondary block" id="resetDemoBtn">Загрузить демо-расписание</button>
+      <button class="btn danger block" id="resetAllBtn">Сбросить всё</button>
+    </div>
+
+    <p class="muted" style="text-align:center;margin:20px 0;">
+      Школьное расписание · v1.0<br>Время по МСК (UTC+3)
+    </p>
+  </section>
+
+</div>
+
+<nav class="tabbar">
+  <button class="tab active" data-tab="now"><span class="ico">⏱</span>Сейчас</button>
+  <button class="tab" data-tab="schedule"><span class="ico">📅</span>Расписание</button>
+  <button class="tab" data-tab="editor"><span class="ico">✏️</span>Редактор</button>
+  <button class="tab" data-tab="settings"><span class="ico">⚙️</span>Настройки</button>
+</nav>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+/* ============================================================
+   1. ВРЕМЯ ПО МСК
+   ============================================================ */
+const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
+const DAY_KEYS = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
+const DAY_NAMES = ["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
+const DAY_SHORT = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+const DAY_RU = { monday:"Пн", tuesday:"Вт", wednesday:"Ср", thursday:"Чт", friday:"Пт", saturday:"Сб", sunday:"Вс" };
+
+function getMoscowNow() {
+  const d = new Date(Date.now() + MSK_OFFSET_MS);
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+    hours: d.getUTCHours(),
+    minutes: d.getUTCMinutes(),
+    seconds: d.getUTCSeconds(),
+    weekday: d.getUTCDay(),
+    totalSeconds: d.getUTCHours()*3600 + d.getUTCMinutes()*60 + d.getUTCSeconds(),
+    dateKey: d.toISOString().slice(0,10)
+  };
+}
+function isWeekend(wd) { return wd === 0 || wd === 6; }
+function toSec(hhmm) { const [h,m] = hhmm.split(":").map(Number); return h*3600 + m*60; }
+function pad(n) { return String(n).padStart(2, "0"); }
+
+/* ============================================================
+   2. ДАННЫЕ
+   ============================================================ */
+const DEFAULT_DATA = {
+  settings: {
+    theme: "dark",
+    schoolStart: "08:00",
+    lessonDuration: 40,
+    breakDuration: 15,
+    bigBreakAfter: 2,
+    bigBreakDuration: 20,
+    showSeconds: true
+  },
+  lessons: {
+    1: { start: "08:00", end: "08:40" },
+    2: { start: "08:55", end: "09:35" },
+    3: { start: "09:55", end: "10:35" },
+    4: { start: "10:55", end: "11:35" },
+    5: { start: "11:50", end: "12:30" },
+    6: { start: "12:45", end: "13:25" },
+    7: { start: "13:35", end: "14:15" },
+    8: { start: "14:25", end: "15:05" }
+  },
+  schedule: {
+    monday: [
+      { num:1, start:"08:00", end:"08:40", subject:"Разговоры о важном", room:"", teacher:"" },
+      { num:2, start:"08:55", end:"09:35", subject:"Алгебра", room:"", teacher:"" },
+      { num:3, start:"09:55", end:"10:35", subject:"История", room:"", teacher:"" },
+      { num:4, start:"10:55", end:"11:35", subject:"Биология", room:"", teacher:"" },
+      { num:5, start:"11:50", end:"12:30", subject:"Литература", room:"", teacher:"" },
+      { num:6, start:"12:45", end:"13:25", subject:"Геометрия", room:"", teacher:"" },
+      { num:7, start:"13:35", end:"14:15", subject:"Физическая культура", room:"", teacher:"" }
+    ],
+    tuesday: [
+      { num:2, start:"08:55", end:"09:35", subject:"ИЗО", room:"", teacher:"" },
+      { num:3, start:"09:55", end:"10:35", subject:"Физика", room:"", teacher:"" },
+      { num:4, start:"10:55", end:"11:35", subject:"География", room:"", teacher:"" },
+      { num:5, start:"11:50", end:"12:30", subject:"Русский язык", room:"", teacher:"" },
+      { num:6, start:"12:45", end:"13:25", subject:"Алгебра", room:"", teacher:"" },
+      { num:7, start:"13:35", end:"14:15", subject:"Геометрия", room:"", teacher:"" },
+      { num:8, start:"14:25", end:"15:05", subject:"Литература", room:"", teacher:"" }
+    ],
+    wednesday: [
+      { num:1, start:"08:00", end:"08:40", subject:"Русский язык", room:"", teacher:"" },
+      { num:2, start:"08:55", end:"09:35", subject:"Русский язык", room:"", teacher:"" },
+      { num:3, start:"09:55", end:"10:35", subject:"Алгебра", room:"", teacher:"" },
+      { num:4, start:"10:55", end:"11:35", subject:"ВиС", room:"", teacher:"" },
+      { num:5, start:"11:50", end:"12:30", subject:"Информатика", room:"", teacher:"" },
+      { num:6, start:"12:45", end:"13:25", subject:"История", room:"", teacher:"" },
+      { num:7, start:"13:35", end:"14:15", subject:"Английский", room:"", teacher:"" }
+    ],
+    thursday: [
+      { num:1, start:"08:00", end:"08:40", subject:"История", room:"", teacher:"" },
+      { num:2, start:"08:55", end:"09:35", subject:"Физика", room:"", teacher:"" },
+      { num:3, start:"09:55", end:"10:35", subject:"Геометрия", room:"", teacher:"" },
+      { num:4, start:"10:55", end:"11:35", subject:"Английский", room:"", teacher:"" },
+      { num:5, start:"11:50", end:"12:30", subject:"Музыка", room:"", teacher:"" },
+      { num:6, start:"12:45", end:"13:25", subject:"Русский язык", room:"", teacher:"" },
+      { num:7, start:"13:35", end:"14:15", subject:"Россия - мои горизонты", room:"", teacher:"" }
+    ],
+    friday: [
+      { num:2, start:"08:55", end:"09:35", subject:"Физическая культура", room:"", teacher:"" },
+      { num:3, start:"09:55", end:"10:35", subject:"Алгебра", room:"", teacher:"" },
+      { num:4, start:"10:55", end:"11:35", subject:"Английский", room:"", teacher:"" },
+      { num:5, start:"11:50", end:"12:30", subject:"География", room:"", teacher:"" },
+      { num:6, start:"12:45", end:"13:25", subject:"Труд (технология)", room:"", teacher:"" },
+      { num:7, start:"13:35", end:"14:15", subject:"Труд (технология)", room:"", teacher:"" }
+    ],
+    saturday: [],
+    sunday: []
+  }
+};
+
+const STORAGE_KEY = "schoolSchedule_v1";
+let data = null;
+let activeTab = "now";
+let viewDay = null;
+let editDay = null;
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    data = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_DATA));
+  } catch (e) {
+    data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  }
+  if (!Array.isArray(data.schedule.saturday)) data.schedule.saturday = [];
+  if (!Array.isArray(data.schedule.sunday)) data.schedule.sunday = [];
+  return data;
+}
+function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+/* ============================================================
+   3. ЛОГИКА СТАТУСА
+   ============================================================ */
+function getNextSchoolDayInfo(msk) {
+  for (let offset = 1; offset <= 7; offset++) {
+    const wd = (msk.weekday + offset) % 7;
+    if (isWeekend(wd)) continue;
+    const key = DAY_KEYS[wd];
+    const lessons = (data.schedule[key] || []).slice().sort((a,b)=>a.start.localeCompare(b.start));
+    if (lessons.length === 0) continue;
+    return {
+      weekday: wd,
+      dayName: DAY_NAMES[wd],
+      shortName: DAY_SHORT[wd],
+      lessonsCount: lessons.length,
+      firstLesson: lessons[0],
+      lastLesson: lessons[lessons.length-1],
+      offsetDays: offset
+    };
+  }
+  return null;
+}
+
+function getCurrentStatus() {
+  const msk = getMoscowNow();
+  if (isWeekend(msk.weekday)) {
+    return { type:"weekend", msk, nextSchoolDay: getNextSchoolDayInfo(msk) };
+  }
+  const dayKey = DAY_KEYS[msk.weekday];
+  const lessons = (data.schedule[dayKey] || []).slice().sort((a,b)=>a.start.localeCompare(b.start));
+  if (lessons.length === 0) {
+    return { type:"noSchedule", msk, nextSchoolDay: getNextSchoolDayInfo(msk) };
+  }
+  const nowSec = msk.totalSeconds;
+  const schoolStartSec = toSec(data.settings.schoolStart);
+
+  for (let i = 0; i < lessons.length; i++) {
+    const l = lessons[i];
+    const sSec = toSec(l.start);
+    const eSec = toSec(l.end);
+    if (nowSec >= sSec && nowSec < eSec) {
+      return {
+        type:"lesson", lesson:l, index:i, total:lessons.length,
+        timeLeftSec: eSec - nowSec, progress: (nowSec - sSec) / (eSec - sSec),
+        nextLesson: lessons[i+1] || null, msk
+      };
+    }
+    if (nowSec < sSec) {
+      const prevEndSec = i > 0 ? toSec(lessons[i-1].end) : null;
+      let type;
+      if (prevEndSec !== null && nowSec >= prevEndSec) type = "break";
+      else if (nowSec >= schoolStartSec) type = "window";
+      else type = "beforeSchool";
+      return {
+        type, nextLesson:l, index:i, total:lessons.length,
+        timeLeftSec: sSec - nowSec,
+        progress: prevEndSec !== null ? (nowSec - prevEndSec) / (sSec - prevEndSec) : null,
+        msk
+      };
+    }
+  }
+  return { type:"afterSchool", msk, nextSchoolDay: getNextSchoolDayInfo(msk) };
+}
+
+function formatTime(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec/3600);
+  const m = Math.floor((sec%3600)/60);
+  const s = sec%60;
+  const showSec = data.settings.showSeconds;
+  if (h > 0) return showSec ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}`;
+  return showSec ? `${pad(m)}:${pad(s)}` : `${pad(m)} мин`;
+}
+
+/* ============================================================
+   4. РЕНДЕР "СЕЙЧАС"
+   ============================================================ */
+function clockLine(msk) {
+  return `🕐 ${pad(msk.hours)}:${pad(msk.minutes)}:${pad(msk.seconds)} МСК · ${DAY_SHORT[msk.weekday]} · ${msk.day}.${pad(msk.month)}.${msk.year}`;
+}
+
+function renderNowScreen() {
+  const status = getCurrentStatus();
+  const msk = status.msk;
+  const el = document.getElementById("nowScreen");
+  const cl = clockLine(msk);
+
+  if (status.type === "weekend") {
+    el.innerHTML = `
+      <div class="card status-card weekend">
+        <div class="label">🌿 ВЫХОДНОЙ</div>
+        <div class="big">Сегодня уроков нет</div>
+        ${status.nextSchoolDay ? `
+          <div class="section">
+            <div class="section-title">Следующий учебный день</div>
+            <div class="big2">${status.nextSchoolDay.dayName}</div>
+            <div class="muted">${status.nextSchoolDay.lessonsCount} уроков</div>
+            <div class="muted">Первый: ${status.nextSchoolDay.firstLesson.start} — ${status.nextSchoolDay.firstLesson.subject}</div>
+            <div class="muted">Последний: ${status.nextSchoolDay.lastLesson.end} — ${status.nextSchoolDay.lastLesson.subject}</div>
+          </div>` : `<div class="muted">Расписание на следующий день не задано</div>`}
+        <div class="clock">${cl}</div>
+      </div>`;
+    return;
+  }
+
+  if (status.type === "noSchedule") {
+    el.innerHTML = `
+      <div class="card status-card noschool">
+        <div class="label">📭 НЕТ РАСПИСАНИЯ</div>
+        <div class="big">Сегодня уроков нет</div>
+        ${status.nextSchoolDay ? `<div class="muted">Следующий учебный день: ${status.nextSchoolDay.dayName}, ${status.nextSchoolDay.lessonsCount} уроков</div>` : ""}
+        <div class="clock">${cl}</div>
+      </div>`;
+    return;
+  }
+
+  if (status.type === "beforeSchool" || status.type === "window") {
+    const label = status.type === "window" ? "🪟 ОКНО" : "☀️ ДО ШКОЛЫ";
+    el.innerHTML = `
+      <div class="card status-card before">
+        <div class="label">${label}</div>
+        <div class="timer">${formatTime(status.timeLeftSec)}</div>
+        <div class="muted">до следующего урока</div>
+        <div class="section">
+          <div class="section-title">Следующий урок в ${status.nextLesson.start}</div>
+          <div class="big2">${status.nextLesson.subject}</div>
+          <div class="muted">${status.nextLesson.num}-й урок${status.nextLesson.room ? " · каб. " + status.nextLesson.room : ""}</div>
+        </div>
+        <div class="clock">${cl}</div>
+      </div>`;
+    return;
+  }
+
+  if (status.type === "lesson") {
+    el.innerHTML = `
+      <div class="card status-card lesson">
+        <div class="label">📖 ИДЁТ УРОК</div>
+        <div class="big2">${status.lesson.subject}</div>
+        <div class="muted">${status.lesson.num}-й урок${status.lesson.room ? " · каб. " + status.lesson.room : ""} · до ${status.lesson.end}</div>
+        <div class="timer">${formatTime(status.timeLeftSec)}</div>
+        <div class="muted">до конца урока</div>
+        <div class="progress"><div style="width:${Math.round(status.progress*100)}%"></div></div>
+        ${status.nextLesson ? `
+          <div class="section">
+            <div class="section-title">Дальше в ${status.nextLesson.start}</div>
+            <div class="big2">${status.nextLesson.subject}</div>
+            <div class="muted">${status.nextLesson.num}-й урок${status.nextLesson.room ? " · каб. " + status.nextLesson.room : ""}</div>
+          </div>` : `<div class="muted" style="margin-top:14px;">Это последний урок</div>`}
+        <div class="clock">${cl}</div>
+      </div>`;
+    return;
+  }
+
+  if (status.type === "break") {
+    el.innerHTML = `
+      <div class="card status-card break">
+        <div class="label">☕ ПЕРЕМЕНА</div>
+        <div class="timer">${formatTime(status.timeLeftSec)}</div>
+        <div class="muted">до конца перемены</div>
+        <div class="progress"><div style="width:${Math.round((status.progress||0)*100)}%"></div></div>
+        <div class="section">
+          <div class="section-title">Следующий урок в ${status.nextLesson.start}</div>
+          <div class="big2">${status.nextLesson.subject}</div>
+          <div class="muted">${status.nextLesson.num}-й урок${status.nextLesson.room ? " · каб. " + status.nextLesson.room : ""}</div>
+        </div>
+        <div class="clock">${cl}</div>
+      </div>`;
+    return;
+  }
+
+  if (status.type === "afterSchool") {
+    el.innerHTML = `
+      <div class="card status-card after">
+        <div class="label">🎉 УРОКИ ЗАКОНЧИЛИСЬ</div>
+        ${status.nextSchoolDay ? `
+          <div class="section">
+            <div class="section-title">Следующий учебный день: ${status.nextSchoolDay.dayName}</div>
+            <div class="big2">${status.nextSchoolDay.lessonsCount} уроков</div>
+            <div class="muted">Первый: ${status.nextSchoolDay.firstLesson.start} — ${status.nextSchoolDay.firstLesson.subject}</div>
+          </div>` : ""}
+        <div class="clock">${cl}</div>
+      </div>`;
+  }
+}
+
+/* ============================================================
+   5. РАСПИСАНИЕ
+   ============================================================ */
+function renderSchedule() {
+  const tabsEl = document.getElementById("dayTabs");
+  const listEl = document.getElementById("dayLessons");
+  const msk = getMoscowNow();
+
+  if (!viewDay) viewDay = DAY_KEYS[msk.weekday] || "monday";
+
+  tabsEl.innerHTML = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]
+    .map(k => `<button class="day-tab ${k===viewDay?'active':''}" data-day="${k}">${DAY_RU[k]}</button>`)
+    .join("");
+
+  tabsEl.querySelectorAll(".day-tab").forEach(btn => {
+    btn.onclick = () => { viewDay = btn.dataset.day; renderSchedule(); };
+  });
+
+  if (isWeekend(DAY_KEYS.indexOf(viewDay))) {
+    listEl.innerHTML = `<div class="empty-day">🌿 Выходной день<br><br>Уроков нет</div>`;
+    return;
+  }
+
+  const lessons = (data.schedule[viewDay] || []).slice().sort((a,b)=>a.start.localeCompare(b.start));
+  if (lessons.length === 0) {
+    listEl.innerHTML = `<div class="empty-day">📭 Уроков нет</div>`;
+    return;
+  }
+
+  const status = getCurrentStatus();
+  const isToday = DAY_KEYS[msk.weekday] === viewDay;
+  const nowNum = isToday && status.lesson ? status.lesson.num : null;
+  const nextNum = isToday && status.nextLesson ? status.nextLesson.num : null;
+
+  listEl.innerHTML = lessons.map(l => {
+    let cls = "lesson-item";
+    if (l.num === nowNum) cls += " current";
+    else if (l.num === nextNum) cls += " next";
+    return `
+      <div class="${cls}">
+        <div class="num">${l.num}</div>
+        <div class="info">
+          <div class="subject">${l.subject}</div>
+          <div class="meta">${l.room ? "каб. " + l.room : "&nbsp;"}${l.teacher ? " · " + l.teacher : ""}</div>
+        </div>
+        <div class="time">${l.start}<br>${l.end}</div>
+      </div>`;
+  }).join("");
+}
+
+/* ============================================================
+   6. РЕДАКТОР
+   ============================================================ */
+function renderEditor() {
+  const tabsEl = document.getElementById("editDayTabs");
+  const listEl = document.getElementById("editLessons");
+
+  if (!editDay) editDay = "monday";
+
+  tabsEl.innerHTML = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"]
+    .map(k => `<button class="day-tab ${k===editDay?'active':''}" data-day="${k}">${DAY_RU[k]}</button>`)
+    .join("");
+  tabsEl.querySelectorAll(".day-tab").forEach(btn => {
+    btn.onclick = () => { editDay = btn.dataset.day; renderEditor(); };
+  });
+
+  if (isWeekend(DAY_KEYS.indexOf(editDay))) {
+    listEl.innerHTML = `<div class="empty-day">🌿 Выходной — уроки недоступны</div>`;
+    return;
+  }
+
+  const lessons = (data.schedule[editDay] || []).slice().sort((a,b)=>a.start.localeCompare(b.start));
+  if (lessons.length === 0) {
+    listEl.innerHTML = `<div class="empty-day">Нет уроков. Нажмите «Добавить урок»</div>`;
+    return;
+  }
+
+  listEl.innerHTML = lessons.map((l, i) => `
+    <div class="editor-lesson">
+      <div class="info">
+        <div class="subject">${l.num}. ${l.subject}</div>
+        <div class="meta">${l.start}–${l.end}${l.room ? " · каб. " + l.room : ""}</div>
+      </div>
+      <div class="actions">
+        <button data-edit="${i}" title="Изменить">✏️</button>
+        <button data-del="${i}" title="Удалить">🗑</button>
+      </div>
+    </div>
+  `).join("");
+
+  listEl.querySelectorAll("[data-edit]").forEach(btn => {
+    btn.onclick = () => openLessonModal(lessons[+btn.dataset.edit], +btn.dataset.edit);
+  });
+  listEl.querySelectorAll("[data-del]").forEach(btn => {
+    btn.onclick = () => {
+      if (confirm("Удалить урок?")) {
+        const arr = data.schedule[editDay];
+        const sorted = arr.slice().sort((a,b)=>a.start.localeCompare(b.start));
+        const target = sorted[+btn.dataset.del];
+        data.schedule[editDay] = arr.filter(x => x !== target);
+        saveData();
+        renderEditor();
+      }
+    };
+  });
+}
+
+function openLessonModal(lesson, idx) {
+  const isEdit = lesson !== null;
+  const bg = document.getElementById("modalBg");
+  const el = document.getElementById("modalContent");
+
+  const defaultStart = "08:00";
+  const defaultEnd = "08:40";
+  const l = isEdit ? lesson : { subject:"", room:"", teacher:"", start:defaultStart, end:defaultEnd, num:1 };
+
+  el.innerHTML = `
+    <h3>${isEdit ? "Изменить урок" : "Новый урок"}</h3>
+    <label class="field">Предмет</label>
+    <input id="mSubject" type="text" value="${l.subject.replace(/"/g,'&quot;')}" placeholder="Математика">
+    <label class="field">Кабинет</label>
+    <input id="mRoom" type="text" value="${l.room || ""}" placeholder="204">
+    <label class="field">Учитель</label>
+    <input id="mTeacher" type="text" value="${l.teacher || ""}" placeholder="Иванова А.П.">
+    <label class="field">Начало</label>
+    <input id="mStart" type="time" value="${l.start}">
+    <label class="field">Конец</label>
+    <input id="mEnd" type="time" value="${l.end}">
+    <div class="btn-row">
+      <button class="btn secondary" id="mCancel">Отмена</button>
+      <button class="btn" id="mSave">${isEdit ? "Сохранить" : "Добавить"}</button>
+    </div>
+  `;
+
+  bg.classList.add("open");
+  document.getElementById("mCancel").onclick = () => bg.classList.remove("open");
+  document.getElementById("mSave").onclick = () => {
+    const subject = document.getElementById("mSubject").value.trim();
+    if (!subject) { alert("Введите предмет"); return; }
+    const start = document.getElementById("mStart").value;
+    const end = document.getElementById("mEnd").value;
+    if (!start || !end) { alert("Укажите время"); return; }
+    if (toSec(end) <= toSec(start)) { alert("Конец должен быть позже начала"); return; }
+
+    const obj = {
+      num: isEdit ? l.num : (data.schedule[editDay].length + 1),
+      start, end,
+      subject,
+      room: document.getElementById("mRoom").value.trim(),
+      teacher: document.getElementById("mTeacher").value.trim()
+    };
+
+    if (!data.schedule[editDay]) data.schedule[editDay] = [];
+
+    if (isEdit) {
+      const arr = data.schedule[editDay];
+      const sorted = arr.slice().sort((a,b)=>a.start.localeCompare(b.start));
+      const original = sorted[idx];
+      const pos = arr.indexOf(original);
+      if (pos >= 0) arr[pos] = obj; else arr.push(obj);
+    } else {
+      data.schedule[editDay].push(obj);
+    }
+
+    // перенумеровать по времени
+    const sorted = data.schedule[editDay].slice().sort((a,b)=>a.start.localeCompare(b.start));
+    sorted.forEach((x, i) => x.num = i + 1);
+    data.schedule[editDay] = sorted;
+
+    saveData();
+    bg.classList.remove("open");
+    renderEditor();
+    renderNowScreen();
+  };
+}
+
+/* ============================================================
+   7. НАСТРОЙКИ
+   ============================================================ */
+function renderSettings() {
+  document.getElementById("settingTheme").checked = data.settings.theme === "dark";
+  document.getElementById("settingSeconds").checked = data.settings.showSeconds;
+  document.getElementById("settingSchoolStart").value = data.settings.schoolStart;
+  document.getElementById("settingLessonDur").value = data.settings.lessonDuration;
+  document.getElementById("settingBreakDur").value = data.settings.breakDuration;
+  document.getElementById("settingBigAfter").value = data.settings.bigBreakAfter;
+  document.getElementById("settingBigDur").value = data.settings.bigBreakDuration;
+}
+
+function bindSettings() {
+  document.getElementById("settingTheme").onchange = e => {
+    data.settings.theme = e.target.checked ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", data.settings.theme);
+    saveData();
+  };
+  document.getElementById("settingSeconds").onchange = e => {
+    data.settings.showSeconds = e.target.checked; saveData();
+  };
+  document.getElementById("settingSchoolStart").onchange = e => {
+    data.settings.schoolStart = e.target.value; saveData();
+  };
+  document.getElementById("settingLessonDur").onchange = e => {
+    data.settings.lessonDuration = +e.target.value; saveData();
+  };
+  document.getElementById("settingBreakDur").onchange = e => {
+    data.settings.breakDuration = +e.target.value; saveData();
+  };
+  document.getElementById("settingBigAfter").onchange = e => {
+    data.settings.bigBreakAfter = +e.target.value; saveData();
+  };
+  document.getElementById("settingBigDur").onchange = e => {
+    data.settings.bigBreakDuration = +e.target.value; saveData();
+  };
+
+  document.getElementById("exportBtn").onclick = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "schedule.json";
+    a.click();
+  };
+  document.getElementById("importBtn").onclick = () => {
+    document.getElementById("importFile").click();
+  };
+  document.getElementById("importFile").onchange = e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const parsed = JSON.parse(r.result);
+        if (!parsed.schedule) throw new Error("Неверный формат");
+        data = parsed;
+        saveData();
+        applyTheme();
+        renderSettings();
+        renderNowScreen();
+        renderSchedule();
+        renderEditor();
+        alert("Импорт успешен");
+      } catch (err) {
+        alert("Ошибка импорта: " + err.message);
+      }
+    };
+    r.readAsText(f);
+  };
+  document.getElementById("resetDemoBtn").onclick = () => {
+    if (confirm("Загрузить демо-расписание? Текущее будет заменено.")) {
+      data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      saveData();
+      applyTheme();
+      renderSettings();
+      renderNowScreen();
+      renderSchedule();
+      renderEditor();
+    }
+  };
+  document.getElementById("resetAllBtn").onclick = () => {
+    if (confirm("Удалить ВСЕ данные?")) {
+      localStorage.removeItem(STORAGE_KEY);
+      loadData();
+      applyTheme();
+      renderSettings();
+      renderNowScreen();
+      renderSchedule();
+      renderEditor();
+    }
+  };
+}
+
+/* ============================================================
+   8. ТЕМА, ТАБЫ, СТАРТ
+   ============================================================ */
+function applyTheme() {
+  document.documentElement.setAttribute("data-theme", data.settings.theme || "dark");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = data.settings.theme === "dark" ? "#0f1115" : "#f4f6fa";
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("screen-" + tab).classList.add("active");
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+  if (tab === "now") renderNowScreen();
+  if (tab === "schedule") renderSchedule();
+  if (tab === "editor") renderEditor();
+  if (tab === "settings") renderSettings();
+  try { localStorage.setItem("activeTab", tab); } catch(e) {}
+}
+
+let tickTimer = null;
+function tick() {
+  if (activeTab === "now") renderNowScreen();
+  if (activeTab === "schedule") renderSchedule();
+}
+function startClock() {
+  if (tickTimer) clearInterval(tickTimer);
+  tick();
+  tickTimer = setInterval(tick, 1000);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") tick();
+});
+
+function init() {
+  loadData();
+  applyTheme();
+  bindSettings();
+  bindEditor();
+  document.querySelectorAll(".tab").forEach(t => {
+    t.onclick = () => switchTab(t.dataset.tab);
+  });
+  const savedTab = localStorage.getItem("activeTab");
+  switchTab(savedTab && ["now","schedule","editor","settings"].includes(savedTab) ? savedTab : "now");
+  startClock();
+}
+
+function bindEditor() {
+  document.getElementById("addLessonBtn").onclick = () => {
+    if (isWeekend(DAY_KEYS.indexOf(editDay))) { alert("Выходной день"); return; }
+    openLessonModal(null, -1);
+  };
+}
+
+init();
+</script>
+</body>
+</html>
